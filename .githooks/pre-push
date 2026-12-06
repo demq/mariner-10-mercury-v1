@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+tips=()
+annotated_tags=()
+while read -r _local_ref object_id _remote_ref _remote_id; do
+  # Git uses an all-zero source ID for ref deletions.
+  [[ "$object_id" =~ ^0+$ ]] && continue
+  if ! commit_id=$(git rev-parse --verify "${object_id}^{commit}"); then
+    echo "Push blocked. The secret check requires refs that point to commits." >&2
+    exit 1
+  fi
+  tips+=("$commit_id")
+  if [[ "$(git cat-file -t "$object_id")" == tag ]]; then
+    annotated_tags+=("$object_id")
+  fi
+done
+[[ ${#tips[@]} -gt 0 ]] || exit 0
+
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+if ! command -v gitleaks >/dev/null; then
+  echo "Push blocked. Install Gitleaks to run the secret check." >&2
+  exit 1
+fi
+
+# Include paths removed in later commits, since the earlier versions still travel with the history.
+if git log --no-notes --format= --no-renames --name-only --diff-filter=ACMT \
+    --diff-merges=first-parent --root -z "${tips[@]}" -- |
+    git -c core.excludesFile=/dev/null check-ignore --no-index -z --stdin >/dev/null; then
+  echo "Push blocked. The history contains a path ignored by this repository." >&2
+  exit 1
+else
+  statuses=("${PIPESTATUS[@]}")
+  if [[ "${statuses[0]}" != 0 || "${statuses[1]}" != 1 ]]; then
+    echo "Push blocked. The local-path check could not complete." >&2
+    exit 1
+  fi
+fi
+
+scan() {
+  if ! gitleaks "$@" --no-banner --config=.gitleaks.toml --redact=100 \
+      --ignore-gitleaks-allow --gitleaks-ignore-path=/dev/null; then
+    echo "Push blocked by Gitleaks. Review the commits you intend to push." >&2
+    exit 1
+  fi
+}
+
+scan git --log-opts="--root --diff-merges=first-parent ${tips[*]} --" .
+
+{
+  git log --no-notes --no-show-signature --format=%B "${tips[@]}" || exit 1
+  if [[ ${#annotated_tags[@]} -gt 0 ]]; then
+    for tag in "${annotated_tags[@]}"; do
+      git cat-file tag "$tag" | sed '1,/^$/d' || exit 1
+    done
+  fi
+} | scan stdin

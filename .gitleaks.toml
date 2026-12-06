@@ -1,0 +1,13 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "literal-credential"
+description = "Hard-coded password or credential assignment"
+regex = '''(?i)\b[a-z0-9_-]*(?:password|passwd|passphrase|passcode|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?key)["']?[ \t]*[:=][ \t]*(?:"[^"\r\n]+"|'[^'\r\n]+'|[a-z0-9+/][a-z0-9_./+@$!%*&:=-]*)'''
+
+[[rules]]
+id = "credentialed-service-url"
+description = "Service URL with an embedded password"
+regex = '''(?i)\b(?:https?|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?)://[^[:space:]/:"'@]+:([^[:space:]/"'@]+)@[a-z0-9]'''
+secretGroup = 1

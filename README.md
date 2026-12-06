@@ -25,6 +25,17 @@ uv sync --locked
 source .venv/bin/activate
 ```
 
+### Before pushing from a new clone
+
+Install [Gitleaks](https://github.com/gitleaks/gitleaks) and point Git at the project's hooks. On macOS with Homebrew:
+
+```sh
+brew install gitleaks
+git config --local core.hooksPath .githooks
+```
+
+The push hook checks commit history and messages for credentials and rejects committed paths covered by the repository's ignore rules. Keep credentials in your local environment or ignored local config files.
+
 ## USB device
 
 macOS’s I/O Registry associates both serial nodes below with the same Espressif USB device. The descriptors match the ESP32-C6’s built-in USB Serial/JTAG interface. JTAG debugging access remains untested. [Espressif’s ESP32-C6 JTAG guide](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-guides/jtag-debugging/index.html)
