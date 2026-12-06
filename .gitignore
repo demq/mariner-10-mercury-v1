@@ -1,0 +1,4 @@
+/.arduino/
+/.venv/
+/backups/
+__pycache__/
