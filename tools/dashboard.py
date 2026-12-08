@@ -22,14 +22,15 @@ ASSETS = {
     "/dashboard.js": ("dashboard.js", "text/javascript"),
     "/trajectory.js": ("trajectory.js", "text/javascript"),
 }
-SERVO_MIN_US = 1200
-SERVO_MAX_US = 1800
+SERVO_MIN_US = 1000
+SERVO_MAX_US = 2000
 SERVO_REPLY_TIMEOUT = 2.0
 
 
 @dataclass
 class ServoRequest:
     pulse_us: int
+    verb: str
     identifier: int = field(default_factory=lambda: 1 + randbelow(999_999_999))
     done: Event = field(default_factory=Event)
     sent: bool = False
@@ -96,13 +97,22 @@ class TelemetryBuffer:
                 self.detail = str(error)
                 self.resolve_servo("interrupted")
 
-    def request_servo(self, pulse_us):
+    def request_servo(self, pulse_us, live=False):
         with self.lock:
             if self.mode != "usb" or self.state != "streaming" or not self.frames[-1].get("servo_gp6"):
                 return "unavailable"
+            verb = "SERVO"
+            if live:
+                frame = self.frames[-1]
+                if frame.get("servo_live"):
+                    verb = "LIVE"
+                elif frame.get("servo_tracking"):
+                    verb = "SET"
+                else:
+                    return "unavailable"
             if self.servo is not None:
                 return "busy"
-            request = self.servo = ServoRequest(pulse_us)
+            request = self.servo = ServoRequest(pulse_us, verb)
         request.done.wait(SERVO_REPLY_TIMEOUT)
         with self.lock:
             if self.servo is request:
@@ -121,7 +131,7 @@ class TelemetryBuffer:
             request = self.servo
             if request is None or request.sent:
                 return
-            command = f"SERVO {request.identifier} {request.pulse_us}\n".encode("ascii")
+            command = f"{request.verb} {request.identifier} {request.pulse_us}\n".encode("ascii")
             if connection.write(command) != len(command):
                 raise OSError("Incomplete GP6 command written to USB")
             request.sent = True
@@ -232,7 +242,11 @@ def dashboard_handler(buffer):
                 if type(pulse_us) is not int or not SERVO_MIN_US <= pulse_us <= SERVO_MAX_US:
                     self.send_error(400, f"Expected an integer pulse from {SERVO_MIN_US} to {SERVO_MAX_US} microseconds")
                     return
-                status = buffer.request_servo(pulse_us)
+                live = payload.get("live", False)
+                if type(live) is not bool:
+                    self.send_error(400, "Expected a boolean live flag")
+                    return
+                status = buffer.request_servo(pulse_us, live)
                 body = json.dumps({"status": status}).encode()
                 codes = {"ok": 200, "unavailable": 409, "busy": 409, "interrupted": 409,
                          "device_error": 502, "timeout": 504}

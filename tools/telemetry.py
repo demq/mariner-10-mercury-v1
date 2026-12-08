@@ -89,8 +89,9 @@ def decode_sample(line):
         ):
             return None
     result = {name: sample[name] for name in ("schema", "source", "t_ms", *SCALARS, *VECTORS)}
-    if sample.get("servo_gp6") is True:
-        result["servo_gp6"] = True
+    for capability in ("servo_gp6", "servo_live", "servo_tracking"):
+        if sample.get(capability) is True:
+            result[capability] = True
     return result
 
 

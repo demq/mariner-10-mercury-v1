@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="730" viewBox="0 0 1080 730" role="img" aria-labelledby="title desc"><title id="title">Mercury V1 bench servo wiring</title><desc id="desc">Label-side diagram of the six-hole Mercury layout, the ADA1862 battery breakout and four connections to a GH-S43D servo by function.</desc><rect width="1080" height="730" fill="#f5f7f6"/>
+<text x="32" y="45" font-family="Helvetica,Arial,sans-serif" font-size="33" font-weight="700" text-anchor="start" fill="#172d37">Mercury V1  /  Bench servo wiring</text>
+<text x="33" y="76" font-family="Helvetica,Arial,sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#48616a">Match the printed labels with power off. Layouts below are viewed from the component side.</text>
+<rect x="30" y="100" width="325" height="336" rx="12" fill="white" stroke="#c8d6d6" stroke-width="2"/>
+<rect x="371" y="100" width="315" height="336" rx="12" fill="white" stroke="#c8d6d6" stroke-width="2"/>
+<rect x="702" y="100" width="348" height="336" rx="12" fill="white" stroke="#c8d6d6" stroke-width="2"/>
+<text x="49" y="134" font-family="Helvetica,Arial,sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#172d37">Mercury V1</text>
+<text x="49" y="161" font-family="Helvetica,Arial,sans-serif" font-size="15" font-weight="400" text-anchor="start" fill="#48616a">Buttons at top · RXP end at bottom</text>
+<rect x="86" y="178" width="205" height="237" rx="10" fill="#edf3ef" stroke="#88a49c" stroke-width="2"/>
+<rect x="104" y="190" width="24" height="18" rx="4" fill="#5e7278" stroke="none" stroke-width="2"/>
+<rect x="139" y="190" width="24" height="18" rx="4" fill="#5e7278" stroke="none" stroke-width="2"/>
+<text x="250" y="223" font-family="Helvetica,Arial,sans-serif" font-size="17" font-weight="700" text-anchor="end" fill="#344858">GND</text>
+<circle cx="269" cy="218" r="10" fill="#fff" stroke="#344858" stroke-width="4"/><circle cx="269" cy="218" r="4" fill="#172d37"/>
+<text x="250" y="252" font-family="Helvetica,Arial,sans-serif" font-size="17" font-weight="700" text-anchor="end" fill="#006d79">GP6</text>
+<circle cx="269" cy="247" r="10" fill="#fff" stroke="#006d79" stroke-width="4"/><circle cx="269" cy="247" r="4" fill="#172d37"/>
+<text x="250" y="281" font-family="Helvetica,Arial,sans-serif" font-size="17" font-weight="400" text-anchor="end" fill="#829497">GP7</text>
+<circle cx="269" cy="276" r="10" fill="#fff" stroke="#829497" stroke-width="4"/><circle cx="269" cy="276" r="4" fill="#172d37"/>
+<text x="250" y="310" font-family="Helvetica,Arial,sans-serif" font-size="17" font-weight="400" text-anchor="end" fill="#829497">OUT</text>
+<circle cx="269" cy="305" r="10" fill="#fff" stroke="#829497" stroke-width="4"/><circle cx="269" cy="305" r="4" fill="#172d37"/>
+<text x="250" y="339" font-family="Helvetica,Arial,sans-serif" font-size="17" font-weight="400" text-anchor="end" fill="#829497">IN</text>
+<circle cx="269" cy="334" r="10" fill="#fff" stroke="#829497" stroke-width="4"/><circle cx="269" cy="334" r="4" fill="#172d37"/>
+<text x="250" y="368" font-family="Helvetica,Arial,sans-serif" font-size="17" font-weight="400" text-anchor="end" fill="#829497">3V</text>
+<circle cx="269" cy="363" r="10" fill="#fff" stroke="#829497" stroke-width="4"/><circle cx="269" cy="363" r="4" fill="#172d37"/>
+<rect x="154" y="391" width="48" height="13" rx="3" fill="#596a72" stroke="none" stroke-width="2"/>
+<text x="107" y="402" font-family="Helvetica,Arial,sans-serif" font-size="13" font-weight="400" text-anchor="start" fill="#48616a">RXP</text>
+<text x="391" y="134" font-family="Helvetica,Arial,sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#172d37">ADA1862</text>
+<text x="391" y="161" font-family="Helvetica,Arial,sans-serif" font-size="15" font-weight="400" text-anchor="start" fill="#48616a">PH socket above the four pads</text>
+<rect x="412" y="189" width="231" height="182" rx="12" fill="#c9e0e7" stroke="#71909d" stroke-width="2"/>
+<rect x="456" y="203" width="143" height="62" rx="5" fill="#fff" stroke="#80959a" stroke-width="2"/>
+<text x="527" y="233" font-family="Helvetica,Arial,sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#172d37">Battery plug</text>
+<text x="527" y="254" font-family="Helvetica,Arial,sans-serif" font-size="14" font-weight="400" text-anchor="middle" fill="#48616a">mates here</text>
+<text x="444" y="313" font-family="Helvetica,Arial,sans-serif" font-size="27" font-weight="700" text-anchor="middle" fill="#344858">−</text>
+<circle cx="444" cy="337" r="10" fill="#fff" stroke="#344858" stroke-width="4"/><circle cx="444" cy="337" r="4" fill="#172d37"/>
+<text x="500" y="313" font-family="Helvetica,Arial,sans-serif" font-size="27" font-weight="700" text-anchor="middle" fill="#344858">−</text>
+<circle cx="500" cy="337" r="10" fill="#fff" stroke="#344858" stroke-width="4"/><circle cx="500" cy="337" r="4" fill="#172d37"/>
+<text x="556" y="313" font-family="Helvetica,Arial,sans-serif" font-size="27" font-weight="700" text-anchor="middle" fill="#99401c">+</text>
+<circle cx="556" cy="337" r="10" fill="#fff" stroke="#99401c" stroke-width="4"/><circle cx="556" cy="337" r="4" fill="#172d37"/>
+<text x="612" y="313" font-family="Helvetica,Arial,sans-serif" font-size="27" font-weight="700" text-anchor="middle" fill="#99401c">+</text>
+<circle cx="612" cy="337" r="10" fill="#fff" stroke="#99401c" stroke-width="4"/><circle cx="612" cy="337" r="4" fill="#172d37"/>
+<text x="527" y="401" font-family="Helvetica,Arial,sans-serif" font-size="16" font-weight="400" text-anchor="middle" fill="#48616a">− pair joined      + pair joined</text>
+<text x="722" y="134" font-family="Helvetica,Arial,sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#172d37">GH-S43D servo</text>
+<text x="722" y="161" font-family="Helvetica,Arial,sans-serif" font-size="15" font-weight="400" text-anchor="start" fill="#48616a">Identify leads by verified function</text>
+<rect x="724" y="190" width="7" height="39" rx="3" fill="#006d79" stroke="none" stroke-width="2"/>
+<text x="747" y="208" font-family="Helvetica,Arial,sans-serif" font-size="19" font-weight="700" text-anchor="start" fill="#006d79">Signal</text>
+<text x="747" y="229" font-family="Helvetica,Arial,sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#48616a">From Mercury GP6</text>
+<rect x="724" y="252" width="7" height="39" rx="3" fill="#344858" stroke="none" stroke-width="2"/>
+<text x="747" y="270" font-family="Helvetica,Arial,sans-serif" font-size="19" font-weight="700" text-anchor="start" fill="#344858">Ground</text>
+<text x="747" y="291" font-family="Helvetica,Arial,sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#48616a">To ADA1862 negative</text>
+<rect x="724" y="314" width="7" height="39" rx="3" fill="#99401c" stroke="none" stroke-width="2"/>
+<text x="747" y="332" font-family="Helvetica,Arial,sans-serif" font-size="19" font-weight="700" text-anchor="start" fill="#99401c">Supply</text>
+<text x="747" y="353" font-family="Helvetica,Arial,sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#48616a">From ADA1862 positive</text>
+<text x="722" y="403" font-family="Helvetica,Arial,sans-serif" font-size="15" font-weight="400" text-anchor="start" fill="#48616a">Plug contact order requires verification.</text>
+<text x="32" y="476" font-family="Helvetica,Arial,sans-serif" font-size="24" font-weight="700" text-anchor="start" fill="#172d37">Temporary connections</text>
+<text x="38" y="510" font-family="Helvetica,Arial,sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#006d79">Mercury GP6</text>
+<path d="M324 504 h65 m-8 -6 l8 6 -8 6" stroke="#006d79" stroke-width="2.5" fill="none"/>
+<text x="409" y="510" font-family="Helvetica,Arial,sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#172d37">Servo signal via J1 signal</text>
+<text x="38" y="546" font-family="Helvetica,Arial,sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#344858">Mercury GND</text>
+<path d="M324 540 h65 m-8 -6 l8 6 -8 6" stroke="#344858" stroke-width="2.5" fill="none"/>
+<text x="409" y="546" font-family="Helvetica,Arial,sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#172d37">ADA1862 first − hole via J1 ground</text>
+<text x="38" y="582" font-family="Helvetica,Arial,sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#344858">ADA1862 second − hole</text>
+<path d="M324 576 h65 m-8 -6 l8 6 -8 6" stroke="#344858" stroke-width="2.5" fill="none"/>
+<text x="409" y="582" font-family="Helvetica,Arial,sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#172d37">Servo ground</text>
+<text x="38" y="618" font-family="Helvetica,Arial,sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#99401c">ADA1862 first + hole</text>
+<path d="M324 612 h65 m-8 -6 l8 6 -8 6" stroke="#99401c" stroke-width="2.5" fill="none"/>
+<text x="409" y="618" font-family="Helvetica,Arial,sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#172d37">Servo supply after battery checks</text>
+<text x="34" y="664" font-family="Helvetica,Arial,sans-serif" font-size="17" font-weight="400" text-anchor="start" fill="#48616a">Leave the second + hole insulated. Both + holes are live with the pack connected.</text>
+<text x="34" y="694" font-family="Helvetica,Arial,sans-serif" font-size="16" font-weight="400" text-anchor="start" fill="#48616a">FB 652030 pack: verify PH fit, polarity, loaded voltage and peak-current ratings before powering the servo.</text>
+</svg>

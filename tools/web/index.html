@@ -32,28 +32,129 @@
     <p class="stream-info"><span id="source-label">Waiting for telemetry…</span><span id="sample-rate"></span></p>
     <p id="connection-error" class="connection-error" hidden></p>
 
-    <section class="readouts" aria-label="Live measurements">
-      <article class="card readout altitude">
-        <h2>Relative altitude</h2>
-        <p class="reading"><span id="altitude">—</span><span class="unit">m</span></p>
-        <p id="altitude-context" class="explanation">Waiting for the pressure baseline.</p>
-        <button id="zero-altitude" type="button" disabled>Zero altitude here</button>
-      </article>
-      <article class="card readout acceleration">
-        <h2>Acceleration magnitude</h2>
-        <p class="reading"><span id="acceleration">—</span><span class="unit">g</span></p>
-        <p id="acceleration-context" class="explanation">A resting board typically measures about 1 g.</p>
-        <div class="axes" id="accel-axes" aria-label="Acceleration axes"></div>
-      </article>
-      <article class="card readout rotation">
-        <h2>Rotation rate</h2>
-        <p class="reading"><span id="rotation">—</span><span class="unit">°/s</span></p>
-        <p id="gyro-context" class="explanation">The gyroscope measures how fast the board turns.</p>
-        <button id="zero-gyro" type="button" disabled>Zero gyro at rest</button>
-      </article>
-    </section>
+    <div class="dashboard-tabs" role="tablist" aria-label="Dashboard views">
+      <button id="sensors-tab" type="button" role="tab" data-view="sensors" aria-controls="sensors-panel" aria-selected="true">Sensors</button>
+      <button id="flight-tab" type="button" role="tab" data-view="flight" aria-controls="flight-panel" aria-selected="false" tabindex="-1">Flight trajectory</button>
+    </div>
 
-    <section class="workbench" aria-label="Flight sessions and servo test">
+    <div id="sensors-panel" role="tabpanel" aria-labelledby="sensors-tab" tabindex="0">
+      <section class="readouts" aria-label="Live measurements">
+        <article class="card readout altitude">
+          <h2>Relative altitude</h2>
+          <p class="reading"><span id="altitude">—</span><span class="unit">m</span></p>
+          <p id="altitude-context" class="explanation">Waiting for the pressure baseline.</p>
+          <button id="zero-altitude" type="button" disabled>Zero altitude here</button>
+          <label class="bench-zero"><input id="track-bench-zero" type="checkbox" disabled> Track bench zero</label>
+        </article>
+        <article class="card readout acceleration">
+          <h2>Acceleration magnitude</h2>
+          <p class="reading"><span id="acceleration">—</span><span class="unit">g</span></p>
+          <p id="acceleration-context" class="explanation">A resting board typically measures about 1 g.</p>
+          <div class="axes" id="accel-axes" aria-label="Acceleration axes"></div>
+        </article>
+        <article class="card readout rotation">
+          <h2>Rotation rate</h2>
+          <p class="reading"><span id="rotation">—</span><span class="unit">°/s</span></p>
+          <p id="gyro-context" class="explanation">The gyroscope measures how fast the board turns.</p>
+          <button id="zero-gyro" type="button" disabled>Zero gyro at rest</button>
+        </article>
+      </section>
+
+      <section class="views" aria-label="Telemetry visualizations">
+        <div class="charts">
+          <article class="card chart-panel">
+            <header class="panel-header"><div><h2 id="altitude-plot-title">Altitude</h2><p>Relative height from air pressure</p></div><div class="panel-actions"><span class="chart-period">20 s</span><button type="button" class="maximize" aria-label="Maximize altitude plot">Maximize</button></div></header>
+            <canvas id="chart-altitude" role="img" aria-label="Relative altitude"></canvas>
+          </article>
+          <article class="card chart-panel">
+            <header class="panel-header"><div><h2 id="pressure-plot-title">Air pressure</h2><p>Absolute pressure from the barometer</p></div><div class="panel-actions"><span class="chart-period">20 s</span><button type="button" class="maximize" aria-label="Maximize pressure plot">Maximize</button></div></header>
+            <canvas id="chart-pressure" role="img" aria-label="Barometric pressure in hectopascals"></canvas>
+          </article>
+          <article class="card chart-panel">
+            <header class="panel-header"><div><h2 id="rotation-plot-title">Rotation</h2><p>Signed spin around gravity-aligned vertical</p></div><div class="panel-actions"><span class="chart-period">20 s</span><button type="button" class="maximize" aria-label="Maximize rotation plot">Maximize</button></div></header>
+            <canvas id="chart-rotation" role="img" aria-label="Angular speed around vertical Z"></canvas>
+            <div class="axis-key"><span class="axis-z">Vertical Z rate</span></div>
+          </article>
+          <article class="card chart-panel">
+            <header class="panel-header"><div><h2 id="acceleration-plot-title">Acceleration</h2><p>Signed acceleration in board coordinates, including gravity</p></div><div class="panel-actions"><span class="chart-period">20 s</span><button type="button" class="maximize" aria-label="Maximize acceleration plot">Maximize</button></div></header>
+            <canvas id="chart-acceleration" role="img" aria-label="Board X, Y, and Z acceleration, with fixed minus 1 g and plus 1 g reference lines"></canvas>
+            <div class="axis-key"><span class="axis-x">X side-to-side</span><span class="axis-y">Y forward/back</span><span class="axis-z">Z normal to board</span><span class="axis-reference">±1 g reference</span></div>
+          </article>
+        </div>
+
+        <article class="card tilt-panel">
+          <header class="panel-header">
+            <div><h2 id="orientation-plot-title">Board orientation</h2><p id="pose-state">Waiting for IMU data</p></div>
+            <button type="button" class="maximize" aria-label="Maximize orientation plot">Maximize</button>
+          </header>
+          <canvas id="pose" tabindex="0" aria-label="3D board and reference axes. Drag or use arrow keys to orbit."></canvas>
+          <div class="axis-key"><span class="axis-x">Board X</span><span class="axis-y">Board Y</span><span class="axis-z">Board Z</span><span class="axis-reference">Reference axes</span></div>
+          <div class="pose-readouts">
+            <div><span class="axis-x">Pitch · X</span><strong><span id="pitch">—</span>°</strong></div>
+            <div><span class="axis-y">Roll · Y</span><strong><span id="roll">—</span>°</strong></div>
+            <div><span class="axis-z">Yaw · Z</span><strong><span id="yaw">—</span>°</strong></div>
+          </div>
+          <div class="pose-controls">
+            <label>View frame<select id="pose-frame"><option value="gravity">Gravity</option><option value="start" disabled>Start pose</option></select></label>
+            <button id="set-pose-start" type="button" disabled>Set start pose</button>
+          </div>
+          <div class="pose-controls mounting">
+            <label>Board forward<select id="forward-axis"><option value="+X">Sensor +X</option><option value="-X" selected>Sensor −X</option><option value="+Y">Sensor +Y</option><option value="-Y">Sensor −Y</option></select></label>
+            <label>Board top<select id="up-axis"><option value="-Z">Sensor −Z</option><option value="+Z">Sensor +Z</option></select></label>
+          </div>
+          <p class="panel-caption">Drag to orbit. Yaw is gyro-relative and can drift.</p>
+        </article>
+      </section>
+
+      <section class="details" aria-label="Additional measurements">
+        <article class="card detail"><h2>Air pressure</h2><p><span id="pressure">—</span> <span class="unit">hPa</span></p></article>
+        <article class="card detail"><h2>Barometer temperature</h2><p><span id="temperature">—</span> <span class="unit">°C</span></p></article>
+        <article class="card detail"><h2>Gyroscope · raw sensor axes</h2><div class="axes" id="gyro-axes" aria-label="Sensor gyroscope axes in degrees per second"></div></article>
+      </section>
+
+      <article class="card servo-panel">
+        <header class="panel-header"><div><h2>Bench servo</h2><p>GP6 · nominal travel 45° each side of centre (90° total) · 50 Hz</p></div></header>
+        <p class="panel-caption">Use a separate servo supply with a shared ground. Keep the bottle unpressurised and the linkage unloaded.</p>
+        <fieldset id="servo-controls" class="servo-controls" aria-label="Servo position controls" disabled>
+          <div class="servo-target-label">
+            <label for="servo-target">Target position</label>
+            <output id="servo-target-label" for="servo-target" aria-live="off">0° · 1500 µs</output>
+          </div>
+          <input id="servo-target" type="range" min="-500" max="500" step="1" value="0" aria-valuetext="0°">
+          <div id="servo-target-presets" class="servo-presets" role="group" aria-label="Target angle presets"></div>
+          <div class="servo-steps">
+            <button id="servo-left" type="button" aria-label="Step left by 10 percent">← Step left</button>
+            <button id="servo-centre" type="button">Centre</button>
+            <button id="servo-right" type="button" aria-label="Step right by 10 percent">Step right →</button>
+          </div>
+          <div class="servo-actions">
+            <button id="servo-send" class="primary" type="button">Move to target</button>
+            <label><input id="servo-reverse" type="checkbox"> Reverse direction</label>
+          </div>
+          <details class="servo-advanced">
+            <summary>Set pulse width directly</summary>
+            <div class="pose-controls">
+              <label>Pulse width (µs)<input id="servo-pulse" type="number" min="1000" max="2000" step="1" value="1500" required></label>
+            </div>
+          </details>
+        </fieldset>
+        <fieldset id="servo-live-controls" class="servo-controls" aria-label="Live servo controls" disabled>
+          <div class="servo-target-label">
+            <label for="servo-live">Live position · sends immediately</label>
+            <output id="servo-live-label" for="servo-live" aria-live="off">0° · 1500 µs</output>
+          </div>
+          <input id="servo-live" type="range" min="-500" max="500" step="1" value="0" aria-valuetext="0°">
+          <div id="servo-live-presets" class="servo-presets" role="group" aria-label="Live angle presets"></div>
+          <div class="servo-steps">
+            <button id="servo-live-left" type="button">← Move left</button>
+            <button id="servo-live-right" type="button">Move right →</button>
+          </div>
+        </fieldset>
+        <p id="servo-status" class="action-status" role="status">Start a USB stream to check for servo support.</p>
+      </article>
+    </div>
+
+    <div id="flight-panel" role="tabpanel" aria-labelledby="flight-tab" tabindex="0" hidden>
       <article class="card trajectory-panel">
         <header class="panel-header">
           <div><h2 id="trajectory-title">3D flight trajectory</h2><p id="flight-status" role="status">Start a stream or run a simulated flight.</p></div>
@@ -64,15 +165,17 @@
           <button id="stop-capture" type="button" disabled>Stop &amp; save</button>
           <button id="simulate-flight" type="button">Simulate flight</button>
         </div>
-        <canvas id="trajectory" tabindex="0" aria-label="Estimated 3D path in metres. Drag or use the arrow keys to orbit. Position at the selected time is shown below."></canvas>
+        <canvas id="trajectory" tabindex="0" aria-label="Estimated 3D path and rocket orientation at the selected time. Drag or use the arrow keys to orbit."></canvas>
         <div class="trajectory-footer">
           <div class="position" aria-label="Estimated position in metres">
             <span class="axis-x">X <output id="flight-x">—</output></span>
             <span class="axis-y">Y <output id="flight-y">—</output></span>
             <span class="axis-z">Up <output id="flight-z">—</output></span>
+            <span class="axis-reference">Speed <output id="flight-speed">—</output> m/s</span>
           </div>
-          <p class="panel-caption">Relative to the start in metres. IMU position estimates drift.</p>
+          <p class="panel-caption">Ground is the starting elevation (0 m). The nose follows Board forward.</p>
         </div>
+        <p id="flight-quality" class="panel-caption flight-quality" hidden></p>
         <div class="flight-replay">
           <button id="replay-flight" type="button" disabled>Replay</button>
           <input id="flight-time" type="range" min="0" max="0" value="0" aria-label="Session playback time" disabled>
@@ -83,67 +186,26 @@
           <button id="export-flight" type="button" disabled>Export JSON</button>
         </div>
       </article>
-      <article class="card servo-panel">
-        <header class="panel-header"><div><h2>Bench servo</h2><p>GP6 · 50 Hz · 750 ms test</p></div></header>
-        <p class="panel-caption">Use a separate servo supply with a shared ground. Keep the bottle unpressurised and the linkage unloaded.</p>
-        <form id="servo-form" class="pose-controls">
-          <label>Pulse width (µs)<input id="servo-pulse" type="number" min="1200" max="1800" step="1" value="1500" required disabled></label>
-          <button id="servo-send" type="submit" disabled>Send test pulse</button>
-        </form>
-        <p id="servo-status" class="action-status" role="status">Start a USB stream to check for servo support.</p>
-      </article>
-    </section>
-
-    <section class="views" aria-label="Telemetry visualizations">
-      <div class="charts">
-        <article class="card chart-panel">
-          <header class="panel-header"><div><h2 id="altitude-plot-title">Altitude</h2><p>Relative height from air pressure</p></div><div class="panel-actions"><span class="chart-period">20 s</span><button type="button" class="maximize" aria-label="Maximize altitude plot">Maximize</button></div></header>
-          <canvas id="chart-altitude" role="img" aria-label="Relative altitude over the last 20 seconds"></canvas>
-        </article>
-        <article class="card chart-panel">
-          <header class="panel-header"><div><h2 id="rotation-plot-title">Rotation</h2><p>Signed spin around gravity-aligned vertical</p></div><div class="panel-actions"><span class="chart-period">20 s</span><button type="button" class="maximize" aria-label="Maximize rotation plot">Maximize</button></div></header>
-          <canvas id="chart-rotation" role="img" aria-label="Angular speed around vertical Z over the last 20 seconds"></canvas>
-          <div class="axis-key"><span class="axis-z">Vertical Z rate</span></div>
-        </article>
-        <article class="card chart-panel">
-          <header class="panel-header"><div><h2 id="acceleration-plot-title">Acceleration</h2><p>Signed acceleration in board coordinates, including gravity</p></div><div class="panel-actions"><span class="chart-period">20 s</span><button type="button" class="maximize" aria-label="Maximize acceleration plot">Maximize</button></div></header>
-          <canvas id="chart-acceleration" role="img" aria-label="Board X, Y, and Z acceleration over the last 20 seconds, with fixed minus 1 g and plus 1 g reference lines"></canvas>
-          <div class="axis-key"><span class="axis-x">X side-to-side</span><span class="axis-y">Y forward/back</span><span class="axis-z">Z normal to board</span><span class="axis-reference">±1 g reference</span></div>
-        </article>
-      </div>
-
-      <article class="card tilt-panel">
-        <header class="panel-header">
-          <div><h2 id="orientation-plot-title">Board orientation</h2><p id="pose-state">Waiting for IMU data</p></div>
-          <button type="button" class="maximize" aria-label="Maximize orientation plot">Maximize</button>
-        </header>
-        <canvas id="pose" tabindex="0" aria-label="3D board and reference axes. Drag or use arrow keys to orbit."></canvas>
-        <div class="axis-key"><span class="axis-x">Board X</span><span class="axis-y">Board Y</span><span class="axis-z">Board Z</span><span class="axis-reference">Reference axes</span></div>
-        <div class="pose-readouts">
-          <div><span class="axis-x">Pitch · X</span><strong><span id="pitch">—</span>°</strong></div>
-          <div><span class="axis-y">Roll · Y</span><strong><span id="roll">—</span>°</strong></div>
-          <div><span class="axis-z">Yaw · Z</span><strong><span id="yaw">—</span>°</strong></div>
-        </div>
-        <div class="pose-controls">
-          <label>View frame<select id="pose-frame"><option value="gravity">Gravity</option><option value="start" disabled>Start pose</option></select></label>
-          <button id="set-pose-start" type="button" disabled>Set start pose</button>
-        </div>
-        <div class="pose-controls mounting">
-          <label>Board forward<select id="forward-axis"><option value="+X">Sensor +X</option><option value="-X" selected>Sensor −X</option><option value="+Y">Sensor +Y</option><option value="-Y">Sensor −Y</option></select></label>
-          <label>Board top<select id="up-axis"><option value="-Z">Sensor −Z</option><option value="+Z">Sensor +Z</option></select></label>
-        </div>
-        <p class="panel-caption">Drag to orbit. Yaw is gyro-relative and can drift.</p>
-      </article>
-    </section>
-
-    <section class="details" aria-label="Additional measurements">
-      <article class="card detail"><h2>Air pressure</h2><p><span id="pressure">—</span> <span class="unit">hPa</span></p></article>
-      <article class="card detail"><h2>Barometer temperature</h2><p><span id="temperature">—</span> <span class="unit">°C</span></p></article>
-      <article class="card detail"><h2>Gyroscope · raw sensor axes</h2><div class="axes" id="gyro-axes" aria-label="Sensor gyroscope axes in degrees per second"></div></article>
-    </section>
+    </div>
     <p id="action-status" class="action-status" role="status"></p>
     <noscript>Enable JavaScript to view the telemetry dashboard.</noscript>
   </main>
+  <template id="chart-axis-template">
+    <details class="chart-axes">
+      <summary>Axis ranges</summary>
+      <form class="pose-controls">
+        <label>Time window (s)<input name="seconds" type="number" value="20" min="1" max="600" step="1" required></label>
+        <label>Y minimum <input name="low" type="number" step="any" placeholder="Auto"></label>
+        <label>Y maximum <input name="high" type="number" step="any" placeholder="Auto"></label>
+        <button type="submit">Apply</button>
+      </form>
+      <div class="axis-actions">
+        <button type="button" data-scale="0.5">Zoom Y in</button>
+        <button type="button" data-scale="2">Zoom Y out</button>
+        <button type="button" class="reset-axes">Reset axes</button>
+      </div>
+    </details>
+  </template>
   <dialog id="plot-dialog" class="plot-dialog"></dialog>
 </body>
 </html>

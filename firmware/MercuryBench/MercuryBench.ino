@@ -25,8 +25,8 @@ constexpr int kServoPin = 6;
 constexpr uint32_t kServoHz = 50;
 constexpr uint8_t kServoResolution = 14;
 constexpr uint32_t kServoDurationMs = 750;
-constexpr unsigned long kServoMinUs = 1200;
-constexpr unsigned long kServoMaxUs = 1800;
+constexpr unsigned long kServoMinUs = 1000;
+constexpr unsigned long kServoMaxUs = 2000;
 constexpr uint8_t kBarometerAddress = 0x47;
 constexpr uint8_t kImuAddress = 0x6b;
 constexpr uint32_t kSamplePeriodMs = 100;
@@ -54,7 +54,8 @@ uint32_t lastSample = 0;
 int baselineCount = 0;
 float baselinePressureSum = 0;
 uint32_t servoStarted = 0;
-unsigned long servoRequest = 0;
+unsigned long servoRequest = 0;  // Pending completion reply for a timed test.
+bool servoAttached = false;
 char commandLine[40] = {};
 size_t commandLength = 0;
 bool discardCommand = false;
@@ -67,6 +68,7 @@ bool stopServo() {
   ledcWrite(kServoPin, 0);
   const bool detached = ledcDetach(kServoPin);
   pinMode(kServoPin, INPUT);
+  servoAttached = false;
   servoRequest = 0;
   return detached;
 }
@@ -75,7 +77,9 @@ void handleCommand(uint32_t now) {
   char idText[10] = {};
   char pulseText[5] = {};
   int length = 0;
-  if (sscanf(commandLine, "SERVO %9[0-9] %4[0-9]%n", idText, pulseText, &length) != 2 ||
+  const bool live = strncmp(commandLine, "LIVE ", 5) == 0;
+  const char *format = live ? "LIVE %9[0-9] %4[0-9]%n" : "SERVO %9[0-9] %4[0-9]%n";
+  if (sscanf(commandLine, format, idText, pulseText, &length) != 2 ||
       commandLine[length] != '\0') {
     return;
   }
@@ -85,7 +89,7 @@ void handleCommand(uint32_t now) {
     servoReply(id, "rejected");
     return;
   }
-  if (!ledcAttach(kServoPin, kServoHz, kServoResolution)) {
+  if (!servoAttached && !ledcAttach(kServoPin, kServoHz, kServoResolution)) {
     servoReply(id, "output_error");
     return;
   }
@@ -97,13 +101,19 @@ void handleCommand(uint32_t now) {
     return;
   }
   servoStarted = now;
-  servoRequest = id;
+  servoAttached = true;
+  if (live) {
+    servoReply(id, "ok");
+  } else {
+    servoRequest = id;
+  }
 }
 
 void serviceServo(uint32_t now) {
-  if (servoRequest && now - servoStarted >= kServoDurationMs) {
+  if (servoAttached && now - servoStarted >= kServoDurationMs) {
     const unsigned long id = servoRequest;
-    servoReply(id, stopServo() ? "ok" : "output_error");
+    const bool stopped = stopServo();
+    if (id) servoReply(id, stopped ? "ok" : "output_error");
   }
   for (int remaining = 64; remaining > 0 && Serial.available(); --remaining) {
     const int byte = Serial.read();
@@ -216,7 +226,7 @@ void sendSample(uint32_t timeMs) {
 
   Serial.printf(
       "{\"schema\":1,\"source\":\"bench\",\"t_ms\":%lu,\"pressure_hpa\":%s,"
-      "\"temperature_c\":%s,\"relative_altitude_m\":%s,\"accel_g\":%s,\"gyro_dps\":%s,\"servo_gp6\":true}\n",
+      "\"temperature_c\":%s,\"relative_altitude_m\":%s,\"accel_g\":%s,\"gyro_dps\":%s,\"servo_gp6\":true,\"servo_live\":true}\n",
       static_cast<unsigned long>(timeMs), pressureText, temperatureText, altitudeText,
       accelText, gyroText);
 }
@@ -236,7 +246,7 @@ void loop() {
   const bool cablePowered = digitalRead(kUsbPresent) == HIGH;
   if (!cablePowered) {
     if (usbPresent) {
-      if (servoRequest) {
+      if (servoAttached) {
         stopServo();
       }
       commandLength = 0;

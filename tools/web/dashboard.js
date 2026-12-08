@@ -3,12 +3,20 @@
 const $ = (id) => document.getElementById(id);
 const pose = $("pose");
 const plotDialog = $("plot-dialog");
-const windowMs = 20_000;
+const servoTarget = $("servo-target");
+const servoLive = $("servo-live");
+const servoPulse = $("servo-pulse");
+const servoReverse = $("servo-reverse");
+const servoCentreUs = servoPulse.valueAsNumber;
+const servoTravelUs = Number(servoTarget.max);
+const defaultChartSeconds = 20;
+const maxChartSeconds = 600;
 const gyroZeroSamples = 20;
 const degrees = 180 / Math.PI;
 const axisColors = ["#f29ca0", "#91d5a3", "#95bfff"];
 const metrics = {
   altitude: { unit: "m", extent: 0.5, colors: ["#73dfc3"], values: (frame) => [relativeAltitude(frame)] },
+  pressure: { unit: "hPa", colors: ["#efc584"], values: (frame) => [frame.pressure_hpa] },
   rotation: { unit: "°/s", extent: 4, colors: [axisColors[2]], values: (frame) => [frame.verticalRate] },
   acceleration: { unit: "g", extent: 1.25, references: [-1, 1], colors: axisColors, values: (frame) => boardVector(frame.accel_g) },
 };
@@ -16,6 +24,9 @@ const metrics = {
 let source;
 let cursor = 0;
 let history = [];
+const trackBenchZero = $("track-bench-zero");
+const benchReferenceTimeMs = 5000;
+let benchCorrection = 0;
 let altitudeZero = 0;
 let manualAltitudeZero = false;
 let gyroZero = [0, 0, 0];
@@ -31,6 +42,9 @@ let forwardAxis = $("forward-axis").value;
 let upAxis = $("up-axis").value;
 let pending = false;
 let servoPending = false;
+let liveSending = false;
+let queuedLivePulse = null;
+let liveRepeat;
 let servoMessage = "";
 let maximized = null;
 const camera = { azimuth: -0.45, elevation: 0.63 };
@@ -43,7 +57,7 @@ const number = (n, places = 2) => Number.isFinite(n) ? n.toFixed(places) : "—"
 const latest = () => history.at(-1);
 const correctedGyro = (sample) => sample?.gyro_dps?.map((v, i) => v - gyroZero[i]);
 const relativeAltitude = (sample) => sample?.relative_altitude_m == null
-  ? null : sample.relative_altitude_m - altitudeZero;
+  ? null : sample.relative_altitude_m - sample.benchCorrection - altitudeZero;
 
 function boardVector(vector, forward = forwardAxis, up = upAxis) {
   if (!vector) return null;
@@ -129,13 +143,18 @@ function resetPose() {
 
 function resetStream() {
   stopCapture("Capture ended when the stream changed.");
+  resetFlightReference();
   history = [];
+  trackBenchZero.checked = false;
+  benchCorrection = 0;
   altitudeZero = 0;
   manualAltitudeZero = false;
   gyroZero = [0, 0, 0];
   gyroCalibrated = false;
   calibration = null;
   startupZeroWindow = [];
+  cancelLiveInput();
+  displayLivePosition(0);
   servoMessage = "";
   resetPose();
   $("action-status").textContent = "";
@@ -183,8 +202,14 @@ function collectGyroZero(sample) {
 
 function ingest(sample, current) {
   if (current) collectGyroZero(sample);
-  history.push({ ...sample, verticalRate: updatePose(sample) });
-  if (history.length > 320) history.shift();
+  const frame = { ...sample, benchCorrection, verticalRate: updatePose(sample) };
+  const elapsed = sample.t_ms - latest()?.t_ms;
+  if (trackBenchZero.checked && current && sample.relative_altitude_m != null && elapsed > 0 && elapsed < 1000) {
+    benchCorrection += -Math.expm1(-elapsed / benchReferenceTimeMs) * relativeAltitude(frame);
+    frame.benchCorrection = benchCorrection;
+  }
+  history.push(frame);
+  while (history.length > 12_000 || history[0].t_ms < sample.t_ms - maxChartSeconds * 1000) history.shift();
   captureFrame(sample);
 }
 
@@ -239,12 +264,14 @@ function render() {
   $("pressure").textContent = number(frame?.pressure_hpa);
   $("temperature").textContent = number(frame?.temperature_c, 1);
   $("altitude-context").textContent = altitude === null ? "Waiting for the pressure baseline."
+    : trackBenchZero.checked ? "Tracking bench pressure · switch off before lifting."
     : `${Math.abs(altitude) < 0.15 ? "Near the reference level" : altitude > 0 ? "Above the reference level" : "Below the reference level"} · ${manualAltitudeZero ? "manual zero" : "start-up zero"}`;
   $("acceleration-context").textContent = g === null ? "A resting board typically measures about 1 g."
     : Math.abs(g - 1) < 0.12 ? "Near 1 g, consistent with rest. Includes gravity."
       : g > 1 ? "Above 1 g. Includes gravity and motion." : "Below 1 g. Includes gravity and motion.";
   $("gyro-context").textContent = gyroCalibrated ? "Angular speed with the resting offset removed."
     : live ? "Hold still for two seconds to zero the gyro." : "Angular speed in degrees per second.";
+  trackBenchZero.disabled = !live || (!trackBenchZero.checked && altitude === null) || source.mode !== "usb";
   $("zero-altitude").disabled = !live || altitude === null;
   $("zero-gyro").disabled = !live || !gyro || !!calibration;
   $("zero-gyro").textContent = calibration ? `Sampling ${calibration.length}/${gyroZeroSamples}` : "Zero gyro at rest";
@@ -266,13 +293,46 @@ function servoReady() {
   return source?.state === "streaming" && source.mode === "usb" && latest()?.servo_gp6 === true;
 }
 
+function servoDirection() {
+  return servoReverse.checked ? -1 : 1;
+}
+
+function positionText(target) {
+  const angle = Math.round(Math.abs(target) / servoTravelUs * 45 * 10) / 10;
+  const sign = target < 0 ? "−" : target > 0 ? "+" : "";
+  return `${sign}${angle}°`;
+}
+
+function highlightServoPreset(offset) {
+  for (const button of $("servo-target-presets").children) {
+    button.setAttribute("aria-pressed", String(Number(button.value) === offset));
+  }
+}
+
+function selectServoTarget(offsetUs) {
+  const target = clamp(offsetUs, -servoTravelUs, servoTravelUs);
+  const pulse = servoCentreUs + target * servoDirection();
+  const position = positionText(target);
+  servoTarget.value = target;
+  servoPulse.value = pulse;
+  highlightServoPreset(target);
+  servoTarget.setAttribute("aria-valuetext", position);
+  $("servo-target-label").value = `${position} · ${pulse} µs`;
+  renderServoControls();
+}
+
 function renderServoControls() {
   const enabled = servoReady() && !servoPending && !pending;
-  $("servo-pulse").disabled = !enabled;
-  $("servo-send").disabled = !enabled;
+  const supportsLive = latest()?.servo_live === true || latest()?.servo_tracking === true;
+  $("servo-controls").disabled = !enabled || liveSending;
+  $("servo-live-controls").disabled = !enabled || !supportsLive;
+  if ($("servo-live-controls").disabled) cancelLiveInput();
+  $("servo-send").disabled = !servoPulse.validity.valid;
+  const readyMessage = supportsLive ? "GP6 ready for an unloaded bench test."
+    : "This firmware supports timed moves only. Use Move to target.";
   const message = source?.mode === "simulation" ? "Servo control requires a USB device."
     : servoPending ? "Waiting for the board to complete the test…"
-      : servoMessage || (servoReady() ? "GP6 ready for an unloaded bench test."
+      : servoMessage || (servoReady() ? readyMessage
         : source?.state === "streaming" ? "This firmware streams telemetry. GP6 needs the updated bench firmware."
           : "Start a USB stream to check for servo support.");
   if ($("servo-status").textContent !== message) $("servo-status").textContent = message;
@@ -291,22 +351,88 @@ function prepareCanvas(canvas) {
   return { context, width, height };
 }
 
+function autoBounds(metric, values) {
+  if (metric.unit === "hPa") {
+    if (!values.length) return [1000, 1010];
+    const low = Math.min(...values), high = Math.max(...values);
+    const pad = Math.max(0.025, (high - low) * 0.1);
+    return [Math.floor((low - pad) * 100) / 100, Math.ceil((high + pad) * 100) / 100];
+  }
+  const extent = Math.max(metric.extent, ...values.map(Math.abs));
+  const unitStep = 10 ** Math.floor(Math.log10(extent / 2));
+  const limit = 2 * Math.ceil(extent / (2 * unitStep)) * unitStep;
+  return [-limit, limit];
+}
+
+function usableBounds(min, max) {
+  const step = (max - min) / 4;
+  return Number.isFinite(step) && step > 0 && min + step > min && max - step < max;
+}
+
+function setupChartAxes(name, metric) {
+  const panel = $(`chart-${name}`).closest("article");
+  panel.append($("chart-axis-template").content.cloneNode(true));
+  const form = panel.querySelector("form");
+  const { seconds, low, high } = form.elements;
+  for (const input of [low, high]) input.parentElement.firstChild.appendData(`(${metric.unit})`);
+  metric.seconds = defaultChartSeconds;
+  function apply(bounds) {
+    metric.bounds = bounds;
+    metric.seconds = seconds.valueAsNumber;
+    panel.querySelector(".chart-period").textContent = `${metric.seconds} s`;
+    renderChart(name);
+  }
+  form.addEventListener("input", () => high.setCustomValidity(""));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const bounds = low.value || high.value ? [low.valueAsNumber, high.valueAsNumber] : null;
+    if (bounds && !usableBounds(...bounds)) {
+      high.setCustomValidity("Enter a minimum below the maximum, or clear both limits for Auto.");
+      high.reportValidity();
+      return;
+    }
+    apply(bounds);
+  });
+  for (const button of panel.querySelectorAll("[data-scale]")) {
+    button.addEventListener("click", () => {
+      const [min, max] = metric.visibleBounds;
+      const centre = min + (max - min) / 2;
+      const half = (max - min) * Number(button.dataset.scale) / 2;
+      const bounds = [centre - half, centre + half].map(v => Number(v.toPrecision(15)));
+      if (!usableBounds(...bounds)) return;
+      [low.value, high.value] = bounds;
+      seconds.value = metric.seconds;
+      high.setCustomValidity("");
+      apply([low.valueAsNumber, high.valueAsNumber]);
+    });
+  }
+  panel.querySelector(".reset-axes").addEventListener("click", () => {
+    form.reset();
+    high.setCustomValidity("");
+    apply(null);
+  });
+}
+
 function renderChart(name) {
+  if ($("sensors-panel").hidden) return;
   const { context: ctx, width, height } = prepareCanvas($(`chart-${name}`));
   const metric = metrics[name];
+  const windowMs = metric.seconds * 1000;
   const end = latest()?.t_ms ?? 0;
   const data = history.filter((sample) => sample.t_ms >= end - windowMs).map((sample) => ({
     t: sample.t_ms, values: metric.values(sample),
   }));
   const values = data.flatMap((point) => point.values ?? []).filter(Number.isFinite);
-  const extent = Math.max(metric.extent, ...values.map(Math.abs));
-  const unitStep = 10 ** Math.floor(Math.log10(extent / 2));
-  const step = Math.ceil(extent / (2 * unitStep)) * unitStep;
-  const min = -2 * step, max = 2 * step;
-  const left = 55, right = width - 13, top = 17, bottom = height - 29;
+  const [min, max] = metric.bounds ?? autoBounds(metric, values);
+  metric.visibleBounds = [min, max];
+  const step = (max - min) / 4;
+  const tickLabel = (value) => String(Number(value.toPrecision(15)));
+  ctx.font = "11px ui-monospace, monospace";
+  const left = Math.max(55, ...Array.from({ length: 5 }, (_, i) =>
+    ctx.measureText(`${tickLabel(min + i * step)} ${metric.unit}`).width + 10));
+  const right = width - 13, top = 17, bottom = height - 29;
   const x = (time) => right + (right - left) * (time - end) / windowMs;
   const y = (value) => bottom - (bottom - top) * (value - min) / (max - min);
-  ctx.font = "11px ui-monospace, monospace";
   ctx.strokeStyle = "#2a3946";
   ctx.fillStyle = "#a6b5c3";
   for (let i = 0; i <= 4; i++) {
@@ -315,10 +441,10 @@ function renderChart(name) {
     ctx.moveTo(posX, top); ctx.lineTo(posX, bottom);
     ctx.stroke();
     ctx.textAlign = i === 4 ? "right" : "center";
-    ctx.fillText(i === 4 ? "Now" : `${(i - 4) * 5}s`, posX, bottom + 17);
+    ctx.fillText(i === 4 ? "Now" : `${(i - 4) * metric.seconds / 4}s`, posX, bottom + 17);
   }
-  const references = metric.references ?? [];
-  const ticks = [-2, -1, 0, 1, 2].map((i) => i * step)
+  const references = (metric.references ?? []).filter(v => v >= min && v <= max);
+  const ticks = [0, 1, 2, 3, 4].map((i) => min + i * step)
     .filter((level) => references.every((reference) => Math.abs(y(reference) - y(level)) >= 16));
   ctx.textAlign = "right";
   for (const level of [...ticks, ...references]) {
@@ -328,7 +454,7 @@ function renderChart(name) {
     ctx.fillStyle = fixed ? "#d7e2ec" : "#a6b5c3";
     ctx.setLineDash(fixed || level === 0 ? [4, 4] : []);
     ctx.beginPath(); ctx.moveTo(left, posY); ctx.lineTo(right, posY); ctx.stroke();
-    const label = fixed ? (level > 0 ? "+1" : "−1") : number(level, step < 1 ? 1 : 0);
+    const label = fixed ? (level > 0 ? "+1" : "−1") : tickLabel(level);
     ctx.fillText(`${label} ${metric.unit}`, left - 7, posY + 4);
   }
   ctx.setLineDash([]);
@@ -337,6 +463,10 @@ function renderChart(name) {
     ctx.fillText("Waiting for samples", (left + right) / 2, (top + bottom) / 2);
     return;
   }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, Math.max(0, right - left), bottom - top);
+  ctx.clip();
   for (const [axis, color] of metric.colors.entries()) {
     ctx.beginPath();
     ctx.strokeStyle = color;
@@ -362,10 +492,11 @@ function renderChart(name) {
       ctx.fill();
     }
   }
-  ctx.setLineDash([]);
+  ctx.restore();
 }
 
 function renderPose() {
+  if ($("sensors-panel").hidden) return;
   const { context: ctx, width, height } = prepareCanvas(pose);
   const board = displayedPose();
   const orient = (vector) => board ? rotate(board, vector) : vector;
@@ -469,30 +600,131 @@ async function command(action) {
   }
 }
 
-$("servo-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!servoReady() || servoPending || pending) return;
-  const pulseUs = $("servo-pulse").valueAsNumber;
-  if (!$("servo-pulse").checkValidity() || !Number.isInteger(pulseUs)) return;
+$("servo-left").addEventListener("click", () => selectServoTarget(servoTarget.valueAsNumber - servoTravelUs / 10));
+$("servo-centre").addEventListener("click", () => selectServoTarget(0));
+$("servo-right").addEventListener("click", () => selectServoTarget(servoTarget.valueAsNumber + servoTravelUs / 10));
+servoTarget.addEventListener("input", () => selectServoTarget(servoTarget.valueAsNumber));
+servoReverse.addEventListener("change", () => {
+  selectServoTarget(servoTarget.valueAsNumber);
+  displayLivePosition(-servoLive.valueAsNumber);
+});
+servoPulse.addEventListener("input", () => {
+  if (servoPulse.validity.valid) {
+    selectServoTarget((servoPulse.valueAsNumber - servoCentreUs) * servoDirection());
+  } else {
+    highlightServoPreset(null);
+    $("servo-target-label").value = `Enter ${servoPulse.min}–${servoPulse.max} µs`;
+    renderServoControls();
+  }
+});
+
+async function sendServoPulse(pulseUs, live) {
+  const response = await fetch("/api/servo", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pulse_us: pulseUs, live }), signal: AbortSignal.timeout(3000),
+  });
+  const reply = await response.json();
+  const messages = {
+    unavailable: "GP6 is unavailable. Check the USB stream and firmware.",
+    busy: "Another servo test is already running.",
+    interrupted: "The stream ended before the board confirmed the test.",
+    device_error: "The board reported an error on GP6.",
+    timeout: "The board did not confirm the test. Check the connection before retrying.",
+  };
+  if (!response.ok || reply.status !== "ok") {
+    throw new Error(messages[reply.status] ?? `Servo test returned HTTP ${response.status}.`);
+  }
+}
+
+function displayLivePosition(offset) {
+  servoLive.value = offset;
+  const position = positionText(offset);
+  servoLive.setAttribute("aria-valuetext", position);
+  $("servo-live-label").value = `${position} · ${servoCentreUs + offset * servoDirection()} µs`;
+}
+
+function stopLiveRepeat() {
+  clearInterval(liveRepeat);
+  liveRepeat = undefined;
+}
+
+function cancelLiveInput() {
+  stopLiveRepeat();
+  queuedLivePulse = null;
+}
+
+async function moveLive(offset) {
+  if ($("servo-live-controls").disabled) return;
+  const target = clamp(offset, -servoTravelUs, servoTravelUs);
+  displayLivePosition(target);
+  queuedLivePulse = servoCentreUs + target * servoDirection();
+  if (liveSending) return;
+  liveSending = true;
+  renderServoControls();
+  try {
+    while (queuedLivePulse !== null) {
+      const pulse = queuedLivePulse;
+      queuedLivePulse = null;
+      await sendServoPulse(pulse, true);
+      servoMessage = `Board accepted live position · ${pulse} µs.`;
+    }
+  } catch (error) {
+    cancelLiveInput();
+    servoMessage = `Live movement stopped. ${error.message}`;
+  } finally {
+    liveSending = false;
+    renderServoControls();
+  }
+}
+
+for (const [slider, select] of [[servoTarget, selectServoTarget], [servoLive, moveLive]]) {
+  const presets = $(`${slider.id}-presets`);
+  for (const fraction of [-1, -0.5, 0, 0.5, 1]) {
+    const offset = fraction * servoTravelUs;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.value = offset;
+    button.textContent = positionText(offset);
+    button.addEventListener("click", () => select(offset));
+    presets.append(button);
+  }
+}
+highlightServoPreset(servoTarget.valueAsNumber);
+servoLive.addEventListener("input", () => moveLive(servoLive.valueAsNumber));
+for (const [id, direction] of [["servo-live-left", -1], ["servo-live-right", 1]]) {
+  const button = $(id);
+  const step = () => {
+    const offset = servoLive.valueAsNumber + direction * servoTravelUs / 10;
+    if (Math.abs(offset) >= servoTravelUs) stopLiveRepeat();
+    moveLive(offset);
+  };
+  button.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    button.setPointerCapture(event.pointerId);
+    stopLiveRepeat();
+    liveRepeat = setInterval(step, 150);
+    step();
+  });
+  button.addEventListener("lostpointercapture", stopLiveRepeat);
+  button.addEventListener("pointerup", stopLiveRepeat);
+  button.addEventListener("pointercancel", cancelLiveInput);
+  button.addEventListener("click", (event) => { if (event.detail === 0) step(); });
+}
+window.addEventListener("blur", cancelLiveInput);
+document.addEventListener("visibilitychange", () => { if (document.hidden) cancelLiveInput(); });
+
+$("servo-send").addEventListener("click", async () => {
+  if (!servoReady() || servoPending || liveSending || pending) return;
+  const pulseUs = servoPulse.valueAsNumber;
+  if (!servoPulse.validity.valid || !Number.isInteger(pulseUs)) return;
   servoPending = true;
   renderServoControls();
   try {
-    const response = await fetch("/api/servo", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pulse_us: pulseUs }), signal: AbortSignal.timeout(3000),
-    });
-    const reply = await response.json();
-    const messages = {
-      unavailable: "GP6 is unavailable. Check the USB stream and firmware.",
-      busy: "Another servo test is already running.",
-      interrupted: "The stream ended before the board confirmed the test.",
-      device_error: "The board reported an error on GP6.",
-      timeout: "The board did not confirm the test. Check the connection before retrying.",
-    };
-    servoMessage = response.ok && reply.status === "ok" ? `Board confirmed a ${pulseUs} µs test on GP6.`
-      : messages[reply.status] ?? `Servo test returned HTTP ${response.status}.`;
-  } catch (_error) {
-    servoMessage = "Could not confirm the servo test. Check the connection before retrying.";
+    await sendServoPulse(pulseUs, false);
+    displayLivePosition((pulseUs - servoCentreUs) * servoDirection());
+    servoMessage = `Board confirmed a ${pulseUs} µs test on GP6. Check the servo horn for movement.`;
+  } catch (error) {
+    servoMessage = `Could not confirm the servo test. ${error.message}`;
   } finally {
     servoPending = false;
     renderServoControls();
@@ -502,9 +734,16 @@ $("servo-form").addEventListener("submit", async (event) => {
 $("start-stream").addEventListener("click", () => command("start"));
 $("finish-stream").addEventListener("click", () => command("finish"));
 $("zero-altitude").addEventListener("click", () => {
-  altitudeZero = latest().relative_altitude_m;
+  altitudeZero = latest().relative_altitude_m - benchCorrection;
   manualAltitudeZero = true;
   $("action-status").textContent = "Current height set as the display reference.";
+  render();
+});
+trackBenchZero.addEventListener("change", () => {
+  if (trackBenchZero.checked) {
+    altitudeZero = latest().relative_altitude_m - benchCorrection;
+    manualAltitudeZero = true;
+  }
   render();
 });
 $("zero-gyro").addEventListener("click", () => {
@@ -589,6 +828,35 @@ enableOrbit(pose, camera, renderPose);
 enableOrbit($("trajectory"), flightCamera, renderTrajectory);
 initFlightCapture();
 
+for (const [name, metric] of Object.entries(metrics)) setupChartAxes(name, metric);
+
+const dashboardTabs = [...document.querySelectorAll(".dashboard-tabs [role=tab]")];
+function showDashboardView() {
+  cancelLiveInput();
+  const view = window.location.hash === "#flight" ? "flight" : "sensors";
+  if ($(`${view}-panel`).hidden && plotDialog.open) plotDialog.close();
+  for (const tab of dashboardTabs) {
+    const selected = tab.dataset.view === view;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    $(tab.getAttribute("aria-controls")).hidden = !selected;
+  }
+  render();
+}
+for (const [index, tab] of dashboardTabs.entries()) {
+  tab.addEventListener("click", () => { window.location.hash = tab.dataset.view; });
+  tab.addEventListener("keydown", (event) => {
+    const last = dashboardTabs.length - 1;
+    const next = { ArrowLeft: index === 0 ? last : index - 1, ArrowRight: index === last ? 0 : index + 1,
+      Home: 0, End: last }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    dashboardTabs[next].focus();
+    dashboardTabs[next].click();
+  });
+}
+window.addEventListener("hashchange", showDashboardView);
+
 const resize = new ResizeObserver(() => {
   for (const name of Object.keys(metrics)) renderChart(name);
   renderPose();
@@ -597,5 +865,5 @@ const resize = new ResizeObserver(() => {
 for (const name of Object.keys(metrics)) resize.observe($(`chart-${name}`));
 resize.observe(pose);
 resize.observe($("trajectory"));
-render();
+showDashboardView();
 poll();

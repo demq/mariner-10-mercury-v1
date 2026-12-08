@@ -109,6 +109,19 @@ button:focus-visible, canvas:focus-visible { outline: 2px solid var(--amber); ou
 }
 
 .connection-error { color: var(--amber); font-size: .85rem; margin-bottom: 12px; overflow-wrap: anywhere; }
+.dashboard-tabs { display: flex; gap: 6px; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+.dashboard-tabs button {
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 7px 7px 0 0;
+  background: transparent;
+  color: var(--muted);
+}
+.dashboard-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--teal);
+  background: var(--panel);
+  color: var(--text);
+}
 .readouts, .details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
 .card { border: 1px solid var(--line); border-radius: 13px; background: var(--panel); min-width: 0; }
 .readout { padding: 17px 18px 15px; border-top: 2px solid var(--metric); }
@@ -134,25 +147,57 @@ button:focus-visible, canvas:focus-visible { outline: 2px solid var(--amber); ou
 .axes b { color: var(--axis-color, var(--muted)); font-weight: 500; }
 .readout .axes { min-height: 38px; }
 
-.views, .workbench { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 13px; margin: 13px 0; }
+.views { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 13px; margin: 13px 0; }
 .charts { min-width: 0; display: grid; gap: 13px; }
 .chart-panel, .tilt-panel, .trajectory-panel, .servo-panel { padding: 15px 16px 12px; }
 .tilt-panel { align-self: start; position: sticky; top: 12px; }
-.servo-panel { align-self: start; }
+.servo-panel { margin-top: 13px; max-width: 510px; }
 .flight-actions, .flight-replay, .trajectory-footer, .position { display: flex; align-items: center; gap: 8px; }
 .flight-actions, .trajectory-footer { flex-wrap: wrap; }
 .trajectory-footer { justify-content: space-between; padding: 3px 0; }
 .trajectory-footer .panel-caption { margin: 0; }
-.position { gap: 14px; font: .79rem var(--mono); }
+.flight-quality { color: var(--amber); }
+.position { flex-wrap: wrap; gap: 4px 14px; font: .79rem var(--mono); }
 .position span { color: var(--axis-color); }
 .position output { color: var(--text); }
 .flight-replay { margin-top: 8px; }
 .flight-replay input { flex: 1; min-width: 0; accent-color: var(--teal); }
 .flight-replay output { min-width: 9ch; text-align: right; color: var(--muted); font: .74rem var(--mono); }
 .servo-panel .panel-caption { line-height: 1.45; margin-bottom: 13px; }
+.servo-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
+#servo-live-controls { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+#servo-live-controls button { touch-action: none; user-select: none; }
+.servo-target-label, .servo-steps, .servo-actions { display: flex; align-items: center; gap: 8px; }
+.servo-target-label { justify-content: space-between; flex-wrap: wrap; font-size: .82rem; }
+.servo-target-label output { color: var(--teal); font: .79rem var(--mono); }
+.servo-controls input[type="range"] { display: block; width: calc(80% + 16px); margin: 9px auto 0; accent-color: var(--teal); }
+.servo-presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 8px; }
+.servo-presets button { justify-self: center; position: relative; padding: 6px 2px 2px; min-height: 32px; border-color: transparent; background: transparent; font: .77rem var(--mono); }
+.servo-presets button::before { content: ""; position: absolute; top: 0; left: 50%; height: 5px; border-left: 1px solid var(--muted); }
+#servo-target-presets { column-gap: 4px; margin-top: 6px; }
+#servo-target-presets button {
+  justify-self: stretch; min-height: 44px; padding: 4px 1px; background: #1b2935;
+  border: 1px solid #526675; font-weight: 650;
+}
+#servo-target-presets button::before { top: -7px; }
+#servo-target-presets button[aria-pressed="true"] { background: #21403e; color: var(--teal); border-color: var(--teal); }
+#servo-target-presets button:hover:not(:disabled) { border-color: var(--teal); }
+.bench-zero { display: inline-flex; align-items: center; gap: 4px; margin: 6px 0; font-size: .8rem; }
+.bench-zero input { accent-color: var(--teal); }
+.servo-steps, .servo-actions { flex-wrap: wrap; }
+.servo-actions { margin-top: 12px; gap: 8px 14px; }
+.servo-actions label { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: .78rem; }
+.servo-actions input { margin: 0; accent-color: var(--teal); }
+.servo-advanced { margin-top: 12px; color: var(--muted); font-size: .78rem; }
+.servo-advanced summary { width: fit-content; cursor: pointer; }
+.servo-advanced input { max-width: 13ch; }
 .panel-header { min-height: 45px; align-items: start; }
 .panel-header h2 { font-size: 1.03rem; letter-spacing: -.018em; }
 .panel-header p, .panel-caption { color: var(--muted); font-size: .77rem; margin-top: 4px; }
+.chart-axes { margin-top: 6px; font-size: .78rem; color: var(--muted); }
+.chart-axes summary { cursor: pointer; width: fit-content; }
+.chart-axes input { width: 100%; }
+.axis-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
 .chart-period { font: .75rem var(--mono); color: var(--muted); white-space: nowrap; }
 .panel-actions { display: flex; gap: 5px 9px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
 .maximize { min-height: 31px; padding: 4px 8px; font-size: .72rem; }
@@ -184,7 +229,7 @@ canvas {
 
 #pose, #trajectory { cursor: grab; touch-action: none; }
 #pose:active, #trajectory:active { cursor: grabbing; }
-#trajectory { height: clamp(240px, 36vw, 340px); }
+#trajectory { height: clamp(260px, 55dvh, 580px); }
 .chart-panel canvas { height: 150px; }
 .axis-x { --axis-color: var(--axis-x); }
 .axis-y { --axis-color: var(--axis-y); }
@@ -219,17 +264,17 @@ canvas {
 
 @media (max-width: 960px) {
   .instrument { padding: 26px 20px; }
-  .views, .workbench { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .views { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 }
 
 @media (max-width: 680px) {
   .instrument { padding: 18px 12px; }
   .topbar { align-items: start; flex-direction: column; gap: 11px; }
   .stream-info { margin-top: 13px; }
-  .readouts, .views, .details, .workbench { grid-template-columns: 1fr; gap: 9px; }
+  .readouts, .views, .details { grid-template-columns: 1fr; gap: 9px; }
   .readout { padding: 13px 14px; }
   .explanation { min-height: auto; }
   .tilt-panel { position: static; }
-  .views, .workbench { margin: 9px 0; }
+  .views { margin: 9px 0; }
   canvas { height: 200px; }
 }
